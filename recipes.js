@@ -334,4 +334,4 @@ const RECIPES = [
     ingredients:[{name:"Skyr",amount:150,unit:"g"},{name:"Beeren",amount:100,unit:"g"},{name:"Dunkle Schokolade",amount:10,unit:"g"}],
     steps:"Skyr & Beeren mischen, Kleckse auf Backpapier setzen, Schokolade raspeln und 2–3 Std. einfrieren." }
 ];
-```[cite: 1, 3, 4, 5, 6]
+
