@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protein-Wochenplaner</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --accent-2: #f97316;
+      --border: #334155;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border); padding: 14px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header small { color: var(--muted); display: block; font-size: 0.78rem; }
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-accent { background: var(--accent); color: #052e16; border: none; }
+    .btn-danger { background: rgba(239,68,68,.15); color: #fca5a5; border-color: rgba(239,68,68,.4); }
+    main { max-width: 1120px; margin: 0 auto; padding: 16px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    input, select {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.95rem;
+    }
+    input { flex: 1; min-width: 200px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .badge {
+      display: inline-block; font-size: 0.75rem; padding: 3px 8px;
+      border-radius: 999px; background: var(--surface-2); color: var(--accent); font-weight: 600;
+    }
+    .macros { color: var(--muted); font-size: 0.84rem; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .planner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(285px, 1fr)); gap: 14px; }
+    .day-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .day-card h3 { margin: 0 0 10px; color: var(--accent-2); }
+    .slot { border-top: 1px solid var(--border); padding: 10px 0; }
+    .slot-title { font-size: 0.8rem; text-transform: uppercase; color: var(--muted); letter-spacing: .04em; }
+    .qty-box { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
+    .qty-box button {
+      width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 700; cursor: pointer;
+    }
+    .day-pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 16px; }
+    .pill {
+      padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .pill.active { background: var(--accent); color: #052e16; border-color: var(--accent); }
+    .cook-meal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .shop-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px;
+    }
+    .shop-item.done { opacity: 0.5; text-decoration: line-through; }
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(15, 23, 42, 0.96); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+    }
+    nav.bottom-nav button {
+      background: none; border: none; color: var(--muted); padding: 12px 6px;
+      font-weight: 700; cursor: pointer; font-size: 0.85rem;
+    }
+    nav.bottom-nav button.active { color: var(--accent); border-top: 2px solid var(--accent); }
+    dialog {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 16px; max-width: 540px; width: calc(100% - 24px); padding: 20px;
+    }
+    dialog::backdrop { background: rgba(0,0,0,.65); }
+    ul { margin: 6px 0; padding-left: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Protein-Wochenplaner</h1>
+      <small id="summaryBar">0 Mahlzeiten geplant</small>
+    </div>
+    <button class="btn btn-danger" onclick="resetWeek()">Woche leeren</button>
+  </header>
+
+  <main>
+    <section id="view-recipes" class="view active">
+      <div class="controls">
+        <input id="searchInput" type="search" placeholder="Rezept oder Zutat suchen..." oninput="renderRecipes()" />
+        <select id="categoryFilter" onchange="renderRecipes()">
+          <option value="all">Alle Kategorien</option>
+          <option value="Frühstück">Frühstück</option>
+          <option value="Mittagessen">Mittagessen</option>
+          <option value="Abendessen">Abendessen</option>
+          <option value="Snacks">Snacks</option>
+        </select>
+      </div>
+      <div id="recipeGrid" class="grid"></div>
+    </section>
+
+    <section id="view-planner" class="view">
+      <div id="plannerGrid" class="planner-grid"></div>
+    </section>
+
+    <section id="view-shopping" class="view">
+      <div class="controls">
+        <button class="btn btn-accent" onclick="copyShoppingList()">Liste kopieren</button>
+        <button class="btn" onclick="clearChecked()">Erledigte entfernen</button>
+      </div>
+      <div id="shoppingList"></div>
+    </section>
+
+    <section id="view-cook" class="view">
+      <div id="cookDayPills" class="day-pills"></div>
+      <div id="cookContent"></div>
+    </section>
+  </main>
+
+  <dialog id="assignDialog">
+    <h3 id="assignTitle" style="margin-top:0">In Wochenplaner einfügen</h3>
+    <div class="row" style="margin-bottom:12px">
+      <select id="assignDay" style="flex:1"></select>
+      <select id="assignSlot" style="flex:1">
+        <option value="Frühstück">Frühstück</option>
+        <option value="Mittagessen">Mittagessen</option>
+        <option value="Abendessen">Abendessen</option>
+        <option value="Snacks">Snacks</option>
+      </select>
+    </div>
+    <div class="row" style="margin-bottom:16px">
+      <label for="assignPersons">Personen:</label>
+      <input id="assignPersons" type="number" min="1" max="12" value="1" style="width:90px" />
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn" onclick="document.getElementById('assignDialog').close()">Abbrechen</button>
+      <button class="btn btn-accent" onclick="confirmAssign()">Speichern</button>
+    </div>
+  </dialog>
+
+  <nav class="bottom-nav">
+    <button class="active" data-view="recipes" onclick="switchView('recipes', this)">Rezepte</button>
+    <button data-view="planner" onclick="switchView('planner', this)">Planer</button>
+    <button data-view="shopping" onclick="switchView('shopping', this)">Einkauf</button>
+    <button data-view="cook" onclick="switchView('cook', this)">Kochen</button>
+  </nav>
+
+  <script src="recipes.js"></script>
+  <script>
+    const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+    const SLOTS = ["Frühstück", "Mittagessen", "Abendessen", "Snacks"];
+    const STORAGE_KEY = "protein_planner_v2";
+    let state = loadState();
+    let activeRecipeId = null;
+    let activeCookDay = DAYS[0];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      const plan = {};
+      DAYS.forEach(d => { plan[d] = { Frühstück: null, Mittagessen: null, Abendessen: null, Snacks: null }; });
+      return { plan, checked: {} };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      updateSummary();
+    }
+
+    function updateSummary() {
+      let count = 0;
+      DAYS.forEach(d => SLOTS.forEach(s => { if (state.plan[d][s]) count++; }));
+      document.getElementById("summaryBar").textContent = `${count} Mahlzeiten geplant · ${RECIPES.length} Rezepte`;
+    }
+
+    function switchView(name, btn) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(`view-${name}`).classList.add("active");
+      document.querySelectorAll("nav.bottom-nav button").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      if (name === "planner") renderPlanner();
+      if (name === "shopping") renderShopping();
+      if (name === "cook") renderCook();
+    }
+
+    function renderRecipes() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const cat = document.getElementById("categoryFilter").value;
+      const grid = document.getElementById("recipeGrid");
+      const filtered = RECIPES.filter(r => {
+        const matchCat = cat === "all" || r.category === cat;
+        const matchText = !q || r.title.toLowerCase().includes(q) ||
+          r.ingredients.some(i => i.name.toLowerCase().includes(q));
+        return matchCat && matchText;
+      });
+      grid.innerHTML = filtered.map(r => `
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <span class="badge">${r.category}</span>
+            <small style="color:var(--muted)">S. ${r.page} · ${r.time}</small>
+          </div>
+          <strong>${r.title}</strong>
+          <div class="macros">${r.macros}</div>
+          <div class="row">
+            <button class="btn btn-accent" onclick="openAssign('${r.id}')">+ Planer</button>
+            <button class="btn" onclick="showDetails('${r.id}')">Details</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function showDetails(id) {
+      const r = RECIPES.find(x => x.id === id);
+      alert(`${r.title} (Seite ${r.page}, ${r.time})\n\nZutaten (1 Person):\n` +
+        r.ingredients.map(i => `- ${formatAmount(i.amount, i.unit)} ${i.name}`).join("\n") +
+        `\n\nZubereitung:\n${r.steps}`);
+    }
+
+    function openAssign(recipeId) {
+      activeRecipeId = recipeId;
+      const recipe = RECIPES.find(r => r.id === recipeId);
+      document.getElementById("assignTitle").textContent = recipe.title;
+      const daySel = document.getElementById("assignDay");
+      daySel.innerHTML = DAYS.map(d => `<option value="${d}">${d}</option>`).join("");
+      document.getElementById("assignSlot").value = recipe.category;
+      document.getElementById("assignPersons").value = 1;
+      document.getElementById("assignDialog").showModal();
+    }
+
+    function confirmAssign() {
+      const day = document.getElementById("assignDay").value;
+      const slot = document.getElementById("assignSlot").value;
+      const persons = Math.max(1, parseInt(document.getElementById("assignPersons").value || "1", 10));
+      state.plan[day][slot] = { recipeId: activeRecipeId, persons };
+      saveState();
+      document.getElementById("assignDialog").close();
+    }
+
+    function changePersons(day, slot, delta) {
+      const entry = state.plan[day][slot];
+      if (!entry) return;
+      entry.persons = Math.max(1, entry.persons + delta);
+      saveState();
+      renderPlanner();
+    }
+
+    function removeSlot(day, slot) {
+      state.plan[day][slot] = null;
+      saveState();
+      renderPlanner();
+    }
+
+    function resetWeek() {
+      if (!confirm("Wochenplaner wirklich komplett leeren?")) return;
+      DAYS.forEach(d => SLOTS.forEach(s => state.plan[d][s] = null));
+      state.checked = {};
+      saveState();
+      renderPlanner();
+      renderShopping();
+      renderCook();
+    }
+
+    function renderPlanner() {
+      const grid = document.getElementById("plannerGrid");
+      grid.innerHTML = DAYS.map(day => `
+        <div class="day-card">
+          <h3>${day}</h3>
+          ${SLOTS.map(slot => {
+            const entry = state.plan[day][slot];
+            const recipe = entry ? RECIPES.find(r => r.id === entry.recipeId) : null;
+            return `
+              <div class="slot">
+                <div class="slot-title">${slot}</div>
+                ${recipe ? `
+                  <div style="margin-top:4px"><strong>${recipe.title}</strong></div>
+                  <div class="qty-box">
+                    <button onclick="changePersons('${day}','${slot}',-1)">-</button>
+                    <span>${entry.persons} Pers.</span>
+                    <button onclick="changePersons('${day}','${slot}',1)">+</button>
+                    <button onclick="removeSlot('${day}','${slot}')" title="Entfernen">✕</button>
+                  </div>
+                ` : `<div style="color:var(--muted);font-size:0.9rem;margin-top:4px">Nicht geplant</div>`}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `).join("");
+    }
+
+    function aggregateIngredients() {
+      const map = new Map();
+      DAYS.forEach(day => {
+        SLOTS.forEach(slot => {
+          const entry = state.plan[day][slot];
+          if (!entry) return;
+          const recipe = RECIPES.find(r => r.id === entry.recipeId);
+          if (!recipe) return;
+          recipe.ingredients.forEach(ing => {
+            const key = `${ing.name.toLowerCase()}__${ing.unit}`;
+            const prev = map.get(key) || { name: ing.name, unit: ing.unit, amount: 0 };
+            prev.amount += ing.amount * entry.persons;
+            map.set(key, prev);
+          });
+        });
+      });
+      return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "de"));
+    }
+
+    function formatAmount(amount, unit) {
+      const rounded = Math.round(amount * 100) / 100;
+      if (!rounded && unit === "nach Geschmack") return "nach Geschmack";
+      if (unit === "Stk") return `${rounded} Stück`;
+      return `${rounded} ${unit}`;
+    }
+
+    function renderShopping() {
+      const items = aggregateIngredients();
+      const el = document.getElementById("shoppingList");
+      if (!items.length) {
+        el.innerHTML = `<p style="color:var(--muted)">Noch keine Gerichte im Wochenplaner eingetragen.</p>`;
+        return;
+      }
+      el.innerHTML = items.map(item => {
+        const key = `${item.name}__${item.unit}`;
+        const done = !!state.checked[key];
+        return `
+          <div class="shop-item ${done ? "done" : ""}" onclick="toggleCheck('${key}')">
+            <div>
+              <strong>${item.name}</strong>
+              <div style="color:var(--muted);font-size:0.85rem">${formatAmount(item.amount, item.unit)}</div>
+            </div>
+            <input type="checkbox" ${done ? "checked" : ""} />
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleCheck(key) {
+      state.checked[key] = !state.checked[key];
+      saveState();
+      renderShopping();
+    }
+
+    function clearChecked() {
+      state.checked = {};
+      saveState();
+      renderShopping();
+    }
+
+    function copyShoppingList() {
+      const items = aggregateIngredients();
+      const text = items.map(i => `- ${formatAmount(i.amount, i.unit)} ${i.name}`).join("\n");
+      navigator.clipboard?.writeText(text);
+      alert("Einkaufsliste kopiert.");
+    }
+
+    function renderCook() {
+      const pills = document.getElementById("cookDayPills");
+      pills.innerHTML = DAYS.map(d => `
+        <button class="pill ${d === activeCookDay ? "active" : ""}" onclick="selectCookDay('${d}')">${d}</button>
+      `).join("");
+
+      const container = document.getElementById("cookContent");
+      container.innerHTML = SLOTS.map(slot => {
+        const entry = state.plan[activeCookDay][slot];
+        const recipe = entry ? RECIPES.find(r => r.id === entry.recipeId) : null;
+        if (!recipe) {
+          return `<div class="cook-meal"><strong>${slot}</strong><p style="color:var(--muted);margin:6px 0 0">Kein Rezept geplant.</p></div>`;
+        }
+        return `
+          <div class="cook-meal">
+            <div class="row" style="justify-content:space-between">
+              <span class="badge">${slot}</span>
+              <small style="color:var(--muted)">${entry.persons} Personen · ${recipe.time}</small>
+            </div>
+            <h3 style="margin:8px 0">${recipe.title}</h3>
+            <strong>Zutaten:</strong>
+            <ul>
+              ${recipe.ingredients.map(i => `<li>${formatAmount(i.amount * entry.persons, i.unit)} ${i.name}</li>`).join("")}
+            </ul>
+            <strong>Zubereitung:</strong>
+            <p style="margin:6px 0 0;line-height:1.5">${recipe.steps}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function selectCookDay(day) {
+      activeCookDay = day;
+      renderCook();
+    }
+
+    updateSummary();
+    renderRecipes();
+  </script>
+</body>
+</html>
